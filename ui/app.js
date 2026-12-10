@@ -647,6 +647,20 @@ function firm() {
   if (b && toggleBuild(b)) menu(false);
 }
 
+/// A controller unplugged: every note it held is let go (to the screen it went to), and every
+/// panel key or button it held, released. (It will never send their note-offs itself.)
+const heldByController = new Set(); // panel key / button ids a controller's learned rules hold down
+function releaseController() {
+  for (const [tag, to] of [...sounding]) {
+    const [channel, note] = tag.split(":").map(Number);
+    sounding.delete(tag);
+    send({ type: "input", slot: to, input: { type: "midi", bytes: [0x80 | ((channel - 1) & 15), note & 127, 0] } });
+  }
+  showHeld();
+  for (const id of heldByController) { const elm = keys.get(id) || document.querySelector(`[data-key="${id}"]`); if (elm) press(elm, id, false); }
+  heldByController.clear();
+}
+
 connectMidi({
   button: $("midi"),
   host: {
@@ -656,7 +670,7 @@ connectMidi({
     // a learned rule that presses a key or button: as if clicked
     key({ id, down, velocity }) {
       const elm = keys.get(id) || document.querySelector(`[data-key="${id}"]`);
-      if (elm && (!down || live(cur()))) press(elm, id, down, velocity);
+      if (elm && (!down || live(cur()))) { press(elm, id, down, velocity); if (down) heldByController.add(id); else heldByController.delete(id); }
     },
     act(name) {
       if (name === "nav-left") step(-1);
@@ -688,6 +702,7 @@ connectMidi({
         if (at !== null) setPot(Math.round(at * 1023), false);
       } else turns[i](delta);
     },
+    release: releaseController,
     status,
   },
 });
