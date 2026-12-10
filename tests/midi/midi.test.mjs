@@ -182,7 +182,8 @@ test("the traffic tap sees every message, from every port", async () => {
 test("a learned profile listens to every input, also ones plugged in later, and lets go of ones that leave", async () => {
   const access = fakeAccess({ inputs: [["a", "Some Controller"]] });
   const events = [], seen = [];
-  const manager = new MidiManager({ requestAccess: async () => access, onInput: (e) => events.push(e), onTraffic: (t) => seen.push(t.port) });
+  const statuses = [];
+  const manager = new MidiManager({ requestAccess: async () => access, onInput: (e) => events.push(e), onTraffic: (t) => seen.push(t.port), onStatus: (s) => statuses.push(s.type) });
   manager.register(learnedProfile({ rules: () => [{ from: { type: "cc", number: 1 }, to: { type: "action", mode: "twos", name: "knob-3" } }] }));
   await manager.start();
   await new Promise((r) => setImmediate(r));
@@ -199,6 +200,9 @@ test("a learned profile listens to every input, also ones plugged in later, and 
   access.onstatechange();
   assert.equal(access.inputs.get("b").onmidimessage, null);
   assert.equal(manager.profiles()[0].connected, true); // the first one is still there
+  assert.equal(statuses.filter((t) => t === "input-lost").length, 1); // (so the page can let go of what it held)
+  access.onstatechange();
+  assert.equal(statuses.filter((t) => t === "input-lost").length, 1); // (said once)
 });
 
 test("learned buttons: a press does the action, a release nothing", async () => {

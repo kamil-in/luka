@@ -17,6 +17,8 @@
 //   host.knob(i, { delta, value })
 //                               knob i turned by `delta` clicks; `value` (0..127) too if the controller's
 //                               knob is a position rather than an endless one
+//   host.release()              a controller was unplugged: let go of every note and key it held
+//                               (it will never send their release)
 //   host.status(text, bad)
 //
 // The controls, in the order they are learned: navigation left and right, the knobs, play, firm
@@ -73,7 +75,8 @@ export function connectMidi({ button, host }) {
     },
     onStatus: (s) => {
       if (s.type === "connected") { state = "on"; host.status(`MIDI: ${s.input} connected`); }
-      else if (s.type === "disconnected") { state = "wait"; host.status("MIDI: the controller was unplugged"); }
+      else if (s.type === "disconnected") { state = "wait"; host.release(); host.status("MIDI: the controller was unplugged"); }
+      else if (s.type === "input-lost") host.release();
       else if (s.type === "error" || s.type === "warning") host.status(`MIDI: ${s.message}`, true);
       paint();
     },

@@ -35,7 +35,9 @@ export class MidiManager {
   #onTraffic;
 
   /// `onInput(event, profileId)`: what the controllers do (see mapping.js for the events).
-  /// `onStatus({ type, ... })`: connected, disconnected, ready, warning, error, unavailable.
+  /// `onStatus({ type, ... })`: connected, disconnected, input-lost (one of a connected profile's
+/// inputs went; the profile stays), ready, warning, error, unavailable. After disconnected or
+/// input-lost, whatever that controller held down (notes, keys) will get no release from it.
   /// `onTraffic({ profile, port, bytes })`: every message a controller sends, as it is (to look
   /// at, or to learn from).
   constructor({ requestAccess, onInput = () => {}, onStatus = () => {}, onTraffic = () => {} } = {}) {
@@ -117,7 +119,9 @@ export class MidiManager {
     const inputs = this.#live(this.#access?.inputs), outputs = this.#live(this.#access?.outputs);
     // a controller that has gone
     for (const [id, c] of [...this.#connections]) {
-      if (!inputs.some((p) => p.id === c.inputId)) { this.#close(id); this.#onStatus({ type: "disconnected", profile: id }); }
+      if (!inputs.some((p) => p.id === c.inputId)) { this.#close(id); this.#onStatus({ type: "disconnected", profile: id }); continue; }
+      // (one of its other inputs gone: what it held will never be let go by it)
+      if (c.session && [...c.attached].some((pid) => !inputs.some((p) => p.id === pid))) this.#onStatus({ type: "input-lost", profile: id });
     }
     // a controller that has come
     for (const profile of this.#profiles.values()) {
